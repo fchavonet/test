@@ -1,5 +1,5 @@
 
-// Theme toggle
+/// Theme toggle
 const themeButton = document.getElementById("theme-toggle-button");
 
 themeButton.addEventListener("click", () => {
@@ -13,16 +13,17 @@ const hamburgerButton = document.getElementById("hamburger-button");
 const closeButton = document.getElementById("close-menu-button");
 const mobileMenu = document.getElementById("mobile-navigation-menu");
 
+const mobileBreakpoint = 1024;
 const swipeThreshold = 70;
 const edgeThreshold = 30;
 
-let touchStartX = 0;
-let touchStartY = 0;
+let touchStartX = null;
+let touchStartY = null;
 let isMenuOpen = false;
 let previousFocus = null;
 
 function openMenu() {
-    if (window.innerWidth >= 768 || isMenuOpen) {
+    if (window.innerWidth >= mobileBreakpoint || isMenuOpen) {
         return;
     }
 
@@ -48,8 +49,10 @@ function closeMenu(restoreFocus = true) {
 
     // Move focus outside the menu before hiding it
     if (mobileMenu.contains(document.activeElement)) {
-        if (restoreFocus && window.innerWidth < 768) {
+        if (restoreFocus && window.innerWidth < mobileBreakpoint) {
             hamburgerButton.focus();
+        } else if (previousFocus && previousFocus.isConnected && previousFocus.getClientRects().length > 0) {
+            previousFocus.focus();
         } else {
             document.activeElement.blur();
         }
@@ -74,14 +77,36 @@ mobileMenu.querySelectorAll("a").forEach((link) => {
 
 // Keyboard
 document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && isMenuOpen) {
+    if (!isMenuOpen) {
+        return;
+    }
+
+    if (event.key === "Escape") {
         closeMenu();
+    }
+
+    // Keep keyboard focus inside the open menu
+    if (event.key === "Tab") {
+        const focusableElements = Array.from(
+            mobileMenu.querySelectorAll("a[href], button:not([disabled])")
+        );
+
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+
+        if (event.shiftKey && document.activeElement === firstElement) {
+            event.preventDefault();
+            lastElement.focus();
+        } else if (!event.shiftKey && document.activeElement === lastElement) {
+            event.preventDefault();
+            firstElement.focus();
+        }
     }
 });
 
 // Responsive
 window.addEventListener("resize", () => {
-    if (window.innerWidth >= 768 && isMenuOpen) {
+    if (window.innerWidth >= mobileBreakpoint && isMenuOpen) {
         closeMenu(false);
     }
 });
@@ -89,6 +114,8 @@ window.addEventListener("resize", () => {
 // Touch gestures
 function handleTouchStart(event) {
     if (event.touches.length !== 1) {
+        touchStartX = null;
+        touchStartY = null;
         return;
     }
 
@@ -97,36 +124,43 @@ function handleTouchStart(event) {
 }
 
 function handleTouchEnd(event) {
-    if (!event.changedTouches.length) {
+    if (touchStartX === null || touchStartY === null) {
+        return;
+    }
+
+    if (!event.changedTouches.length || window.innerWidth >= mobileBreakpoint) {
+        touchStartX = null;
+        touchStartY = null;
         return;
     }
 
     const deltaX = event.changedTouches[0].clientX - touchStartX;
     const deltaY = event.changedTouches[0].clientY - touchStartY;
 
-    if (window.innerWidth >= 768) {
-        return;
+    if (Math.abs(deltaX) >= swipeThreshold && Math.abs(deltaX) > Math.abs(deltaY)) {
+        // Swipe right from the left edge to open
+        if (!isMenuOpen && touchStartX <= edgeThreshold && deltaX > 0) {
+            openMenu();
+        }
+
+        // Swipe left to close
+        if (isMenuOpen && deltaX < 0) {
+            closeMenu();
+        }
     }
 
-    if (Math.abs(deltaX) < swipeThreshold || Math.abs(deltaX) <= Math.abs(deltaY)) {
-        return;
-    }
-
-    // Swipe right from the left edge to open
-    if (!isMenuOpen && touchStartX <= edgeThreshold && deltaX > 0) {
-        openMenu();
-    }
-
-    // Swipe left to close
-    if (isMenuOpen && deltaX < 0) {
-        closeMenu();
-    }
+    touchStartX = null;
+    touchStartY = null;
 }
 
-// Open from the left edge
+// Touch events
 document.addEventListener("touchstart", handleTouchStart, { passive: true });
-
 document.addEventListener("touchend", handleTouchEnd, { passive: true });
+
+document.addEventListener("touchcancel", () => {
+    touchStartX = null;
+    touchStartY = null;
+}, { passive: true });
 
 // Initial state
 mobileMenu.setAttribute("inert", "");
