@@ -1,5 +1,5 @@
 
-/// Theme toggle
+// Theme toggle
 const themeButton = document.getElementById("theme-toggle-button");
 
 themeButton.addEventListener("click", () => {
@@ -10,7 +10,7 @@ themeButton.addEventListener("click", () => {
 
 // Mobile navigation
 const hamburgerButton = document.getElementById("hamburger-button");
-const closeButton = document.getElementById("close-menu-button");
+const hamburgerIcon = document.getElementById("hamburger-icon");
 const mobileMenu = document.getElementById("mobile-navigation-menu");
 
 const mobileBreakpoint = 1024;
@@ -34,10 +34,11 @@ function openMenu() {
     mobileMenu.classList.remove("-translate-x-full", "invisible");
     mobileMenu.classList.add("translate-x-0");
 
+    hamburgerIcon.classList.replace("bi-list", "bi-x");
+    hamburgerButton.setAttribute("aria-label", "Fermer le menu");
     hamburgerButton.setAttribute("aria-expanded", "true");
-    document.body.classList.add("overflow-hidden");
 
-    closeButton.focus();
+    document.body.classList.add("overflow-hidden");
 }
 
 function closeMenu(restoreFocus = true) {
@@ -62,13 +63,21 @@ function closeMenu(restoreFocus = true) {
     mobileMenu.classList.add("-translate-x-full", "invisible");
     mobileMenu.setAttribute("inert", "");
 
+    hamburgerIcon.classList.replace("bi-x", "bi-list");
+    hamburgerButton.setAttribute("aria-label", "Ouvrir le menu");
     hamburgerButton.setAttribute("aria-expanded", "false");
+
     document.body.classList.remove("overflow-hidden");
 }
 
-// Buttons
-hamburgerButton.addEventListener("click", openMenu);
-closeButton.addEventListener("click", () => closeMenu());
+// Hamburger button
+hamburgerButton.addEventListener("click", () => {
+    if (isMenuOpen) {
+        closeMenu();
+    } else {
+        openMenu();
+    }
+});
 
 // Navigation links
 mobileMenu.querySelectorAll("a").forEach((link) => {
@@ -85,11 +94,12 @@ document.addEventListener("keydown", (event) => {
         closeMenu();
     }
 
-    // Keep keyboard focus inside the open menu
     if (event.key === "Tab") {
-        const focusableElements = Array.from(
-            mobileMenu.querySelectorAll("a[href], button:not([disabled])")
-        );
+        const focusableElements = [
+            ...mobileMenu.querySelectorAll("a[href]"),
+            hamburgerButton,
+            themeButton
+        ];
 
         const firstElement = focusableElements[0];
         const lastElement = focusableElements[focusableElements.length - 1];

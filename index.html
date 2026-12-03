@@ -54,10 +54,8 @@
             <a href="#">Fabien Chavonet</a>
         </h1>
 
-        <!-- Navigation -->
+        <!-- Desktop navigation -->
         <nav class="lg:pointer-events-auto">
-
-            <!-- Desktop navigation -->
             <ul class="hidden lg:flex flex-col justify-center items-end gap-1 text-xs font-light tracking-[0.24em] uppercase">
                 <li>
                     <a class="inline-block hover:text-red-600 hover:-translate-x-1 transition-all duration-300" href="#about">
@@ -80,32 +78,6 @@
                     </a>
                 </li>
             </ul>
-
-            <!-- Controls -->
-<div class="flex items-center gap-4 lg:fixed lg:bottom-12 lg:right-[max(3rem,calc((100vw-1536px)/2+3rem))]">
-                <!-- Hamburger button -->
-                <button
-                    id="hamburger-button"
-                    type="button"
-                    class="lg:hidden cursor-pointer"
-                    aria-label="Ouvrir le menu"
-                    aria-controls="mobile-navigation-menu"
-                    aria-expanded="false"
-                >
-                    <i class="bi bi-list text-2xl"></i>
-                </button>
-
-                <!-- Theme toggle button -->
-                <button
-                    id="theme-toggle-button"
-                    type="button"
-                    class="cursor-pointer hover:text-red-600 transition-colors duration-300"
-                    aria-label="Changer de thème"
-                >
-                    <i class="bi bi-moon-fill"></i>
-                </button>
-
-            </div>
         </nav>
     </header>
 
@@ -115,46 +87,58 @@
         aria-label="Navigation mobile"
         inert
         class="lg:hidden fixed inset-0 z-50
-               bg-zinc-50 dark:bg-zinc-950
+               bg-zinc-50/10 dark:bg-zinc-950/10
+               backdrop-blur-xs
                -translate-x-full invisible
-               transition-[transform,visibility] duration-500 ease-in-out
+               transition-all duration-500 ease-in-out
                motion-reduce:transition-none"
     >
-
-        <!-- Close button -->
-        <button
-            id="close-menu-button"
-            type="button"
-            class="absolute top-4 right-4 cursor-pointer"
-            aria-label="Fermer le menu"
-        >
-            <i class="bi bi-x text-3xl"></i>
-        </button>
-
-        <!-- Navigation links -->
         <ul class="h-full flex flex-col justify-evenly items-center text-2xl font-light tracking-widest uppercase">
             <li>
-                <a class="hover:text-red-600 transition-colors" href="#about">
-                    À propos
-                </a>
+                <a class="hover:text-red-600 transition-colors" href="#about">À propos</a>
             </li>
             <li>
-                <a class="hover:text-red-600 transition-colors" href="#projects">
-                    Projets
-                </a>
+                <a class="hover:text-red-600 transition-colors" href="#projects">Projets</a>
             </li>
             <li>
-                <a class="hover:text-red-600 transition-colors" href="#skills">
-                    Compétences
-                </a>
+                <a class="hover:text-red-600 transition-colors" href="#skills">Compétences</a>
             </li>
             <li>
-                <a class="hover:text-red-600 transition-colors" href="#contact">
-                    Contact
-                </a>
+                <a class="hover:text-red-600 transition-colors" href="#contact">Contact</a>
             </li>
         </ul>
     </nav>
+
+    <!-- CONTROLS -->
+    <div
+        class="fixed top-4 right-4 z-60 flex items-center gap-4
+               lg:top-auto lg:bottom-12
+               lg:right-[max(3rem,calc((100vw-1536px)/2+3rem))]"
+    >
+
+        <!-- Hamburger / Close button -->
+        <button
+            id="hamburger-button"
+            type="button"
+            class="lg:hidden cursor-pointer"
+            aria-label="Ouvrir le menu"
+            aria-controls="mobile-navigation-menu"
+            aria-expanded="false"
+        >
+            <i id="hamburger-icon" class="bi bi-list text-2xl"></i>
+        </button>
+
+        <!-- Theme toggle button -->
+        <button
+            id="theme-toggle-button"
+            type="button"
+            class="cursor-pointer hover:text-red-600 transition-colors duration-300"
+            aria-label="Changer de thème"
+        >
+            <i class="bi bi-moon-fill"></i>
+        </button>
+
+    </div>
 
     <!-- MAIN -->
     <main class="max-w-4xl mx-auto px-6 pt-24 pb-12 lg:px-12 lg:pt-12">
