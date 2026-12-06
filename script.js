@@ -169,6 +169,322 @@ if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 }
 
 
+/**************************
+* LOCATION GLOBE BEHAVIOR *
+**************************/
+
+Promise.all([
+  import("https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/+esm"),
+  import("https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm"),
+  fetch("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json").then((response) => {
+    if (!response.ok) {
+      throw new Error("World map could not be loaded.");
+    }
+
+    return response.json();
+  }),
+]).then(([{ geoOrthographic, geoPath }, { mesh }, world]) => {
+  const canvas = document.getElementById("location-globe");
+  const host = document.getElementById("globe-container");
+  const resetButton = document.getElementById("globe-reset");
+
+  if (!canvas || !host || !resetButton) return;
+
+  const context = canvas.getContext("2d");
+
+  if (!context) return;
+
+  const SPEED = 3;
+  const PAUSE_DURATION = 15000;
+  const RECENTER_DURATION = 800;
+
+  const initialRotation = [4.4861, -48.3904];
+  const rotation = [...initialRotation];
+  const brest = {
+    type: "Point",
+    coordinates: [-4.4861, 48.3904],
+  };
+
+  const coasts = mesh(world, world.objects.land);
+  const borders = mesh(world, world.objects.countries, (a, b) => a !== b);
+
+  const front = geoOrthographic().clipAngle(90).precision(0.3);
+  const back = geoOrthographic().reflectX(true).clipAngle(90).precision(0.3);
+  const frontPath = geoPath(front, context).pointRadius(3);
+  const backPath = geoPath(back, context);
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  let width = 0;
+  let height = 0;
+  let pointer = null;
+  let recenter = null;
+  let frameId = null;
+  let lastFrame = null;
+  let suspendedAt = null;
+  let pauseUntil = 0;
+  let onScreen = true;
+
+  function stroke(path, geometry, opacity, thickness) {
+    context.beginPath();
+    path(geometry);
+    context.globalAlpha = opacity;
+    context.lineWidth = thickness;
+    context.stroke();
+  }
+
+  function draw(time = performance.now()) {
+    if (!width || !height) return;
+
+    front.rotate(rotation);
+    back.rotate([rotation[0] + 180, -rotation[1]]);
+
+    context.clearRect(0, 0, width, height);
+    context.save();
+    context.beginPath();
+    context.arc(width / 2, height / 2, front.scale(), 0, Math.PI * 2);
+    context.clip();
+
+    const isDark = document.documentElement.classList.contains("dark");
+
+    context.strokeStyle = isDark ? "#fafafa" : "#18181b";
+    context.lineJoin = "round";
+
+    stroke(backPath, coasts, 0.12, 0.7);
+    stroke(frontPath, borders, 0.3, 0.6);
+    stroke(frontPath, coasts, 0.9, 0.5);
+
+    context.beginPath();
+    context.arc(width / 2, height / 2, front.scale(), 0, Math.PI * 2);
+    context.globalAlpha = 0.4;
+    context.lineWidth = 0.8;
+    context.stroke();
+
+    context.beginPath();
+    frontPath(brest);
+    context.globalAlpha = reducedMotion.matches
+      ? 1
+      : 0.45 + 0.55 * (1 + Math.cos(time * Math.PI * 2 / 2400)) / 2;
+    context.fillStyle = "#dc2626";
+    context.fill();
+
+    context.restore();
+  }
+
+  function resize() {
+    width = host.clientWidth;
+    height = host.clientHeight;
+
+    if (!width || !height) return;
+
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+    [front, back].forEach((projection) => {
+      projection
+        .translate([width / 2, height / 2])
+        .scale(Math.min(width, height) * 0.46);
+    });
+
+    draw();
+  }
+
+  // One animation loop, with a maximum of 30 drawings per second.
+  function animate(time) {
+    frameId = null;
+
+    if (document.hidden || !onScreen || reducedMotion.matches) return;
+
+    if (lastFrame === null || time - lastFrame >= 1000 / 30) {
+      const elapsed = lastFrame === null
+        ? 0
+        : Math.min((time - lastFrame) / 1000, 0.1);
+
+      lastFrame = time;
+
+      if (recenter) {
+        const progress = Math.max(
+          0,
+          Math.min(1, (time - recenter.startedAt) / RECENTER_DURATION)
+        );
+
+        const eased = progress * progress * (3 - 2 * progress);
+
+        rotation[0] = recenter.from[0] + recenter.longitude * eased;
+        rotation[1] = recenter.from[1]
+          + (initialRotation[1] - recenter.from[1]) * eased;
+
+        if (progress === 1) {
+          rotation[0] = initialRotation[0];
+          rotation[1] = initialRotation[1];
+          recenter = null;
+          pauseUntil = time + PAUSE_DURATION;
+        }
+      } else if (!pointer && time >= pauseUntil) {
+        rotation[0] = (rotation[0] + SPEED * elapsed) % 360;
+      }
+
+      draw(time);
+    }
+
+    frameId = requestAnimationFrame(animate);
+  }
+
+  // Stop when hidden and resume without a rotation jump.
+  function syncAnimation() {
+    const now = performance.now();
+
+    if (document.hidden || !onScreen || reducedMotion.matches) {
+      if (frameId !== null) cancelAnimationFrame(frameId);
+
+      frameId = null;
+      lastFrame = null;
+
+      if (suspendedAt === null) suspendedAt = now;
+
+      return;
+    }
+
+    if (suspendedAt !== null) {
+      if (recenter) {
+        recenter.startedAt += now - Math.max(suspendedAt, recenter.startedAt);
+      }
+
+      suspendedAt = null;
+    }
+
+    if (frameId === null) {
+      frameId = requestAnimationFrame(animate);
+    }
+  }
+
+  function rotate(dx, dy) {
+    recenter = null;
+    pauseUntil = performance.now() + PAUSE_DURATION;
+    rotation[0] = (rotation[0] + dx) % 360;
+    rotation[1] = Math.max(-89.5, Math.min(89.5, rotation[1] + dy));
+
+    draw();
+  }
+
+  // Mouse and touch controls.
+  canvas.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+
+    recenter = null;
+
+    pointer = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+    };
+
+    canvas.setPointerCapture(event.pointerId);
+    canvas.focus({ preventScroll: true });
+  });
+
+  canvas.addEventListener("pointermove", (event) => {
+    if (!pointer || event.pointerId !== pointer.id) return;
+
+    rotate(
+      (event.clientX - pointer.x) * 0.6,
+      -(event.clientY - pointer.y) * 0.6
+    );
+
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+  });
+
+  function endDrag(event) {
+    if (!pointer || event.pointerId !== pointer.id) return;
+
+    pointer = null;
+    pauseUntil = performance.now() + PAUSE_DURATION;
+  }
+
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) => {
+    canvas.addEventListener(type, endDrag);
+  });
+
+  canvas.addEventListener("keydown", (event) => {
+    const directions = {
+      ArrowLeft: [-8, 0],
+      ArrowRight: [8, 0],
+      ArrowUp: [0, 8],
+      ArrowDown: [0, -8],
+    };
+
+    if (!directions[event.key]) return;
+
+    event.preventDefault();
+    rotate(...directions[event.key]);
+  });
+
+  // Recenter smoothly, then hold Brest for 15 seconds.
+  resetButton.addEventListener("click", () => {
+    const now = performance.now();
+
+    if (reducedMotion.matches) {
+      rotation[0] = initialRotation[0];
+      rotation[1] = initialRotation[1];
+      recenter = null;
+      pauseUntil = now + PAUSE_DURATION;
+      draw();
+
+      return;
+    }
+
+    const difference = initialRotation[0] - rotation[0];
+
+    recenter = {
+      from: [...rotation],
+      longitude: ((difference % 360) + 540) % 360 - 180,
+      startedAt: now,
+    };
+
+    syncAnimation();
+  });
+
+  new ResizeObserver(resize).observe(host);
+
+  new MutationObserver(() => draw()).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
+
+  new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting;
+    syncAnimation();
+  }).observe(canvas);
+
+  document.addEventListener("visibilitychange", syncAnimation);
+
+  window.addEventListener("pageshow", () => {
+    lastFrame = null;
+    syncAnimation();
+  });
+
+  reducedMotion.addEventListener("change", () => {
+    if (reducedMotion.matches && recenter) {
+      rotation[0] = initialRotation[0];
+      rotation[1] = initialRotation[1];
+      recenter = null;
+      pauseUntil = performance.now() + PAUSE_DURATION;
+    }
+
+    draw();
+    syncAnimation();
+  });
+
+  resize();
+  syncAnimation();
+}).catch((error) => {
+  console.error("Error initializing globe:", error);
+});
+
+
 /*****************************
 * GITHUB STATISTICS BEHAVIOR *
 *****************************/
